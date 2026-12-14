@@ -34,7 +34,7 @@ if uploaded:
 
         with st.chat_message("assistant"):
             with st.spinner("Thinking..."):
-                contexts = search(st.session_state.collection, question)
+                contexts = search(st.session_state.collection, question, k=10)
                 reply = answer(question, contexts)
             st.write(reply)
             with st.expander("Sources"):
