@@ -1,7 +1,34 @@
 import os
 
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 OLLAMA_MODEL = "llama3.2"
+
+
+def _chat(messages):
+    if os.getenv("GROQ_API_KEY"):
+        from groq import Groq
+        client = Groq()
+        res = client.chat.completions.create(model=GROQ_MODEL, messages=messages)
+        return res.choices[0].message.content
+    import ollama
+    res = ollama.chat(model=OLLAMA_MODEL, messages=messages)
+    return res["message"]["content"]
+
+
+def rewrite_question(question, history):
+    """Turn a follow-up into a standalone question using recent chat history."""
+    if not history:
+        return question
+    convo = "\n".join(f"{m['role']}: {m['content']}" for m in history[-4:])
+    prompt = f"""Given the conversation and a follow-up question, rewrite the follow-up as one standalone question that makes sense without the conversation. Return ONLY the rewritten question.
+
+Conversation:
+{convo}
+
+Follow-up question: {question}
+
+Standalone question:"""
+    return _chat([{"role": "user", "content": prompt}]).strip()
 
 
 def build_prompt(question, contexts):
@@ -21,15 +48,4 @@ Answer:"""
 
 
 def answer(question, contexts):
-    prompt = build_prompt(question, contexts)
-    messages = [{"role": "user", "content": prompt}]
-
-    if os.getenv("GROQ_API_KEY"):
-        from groq import Groq
-        client = Groq()  # reads GROQ_API_KEY automatically
-        res = client.chat.completions.create(model=GROQ_MODEL, messages=messages)
-        return res.choices[0].message.content
-
-    import ollama
-    res = ollama.chat(model=OLLAMA_MODEL, messages=messages)
-    return res["message"]["content"]
+    return _chat([{"role": "user", "content": build_prompt(question, contexts)}])

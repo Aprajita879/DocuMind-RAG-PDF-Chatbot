@@ -2,7 +2,7 @@ import streamlit as st
 from core.loader import load_pdf
 from core.chunker import chunk_pages
 from core.vectorstore import build_index, search
-from core.qa import answer
+from core.qa import answer, rewrite_question
 
 st.set_page_config(page_title="DocuMind", page_icon="📄")
 st.title("📄 DocuMind")
@@ -28,19 +28,18 @@ if uploaded:
 
     question = st.chat_input("Ask a question about your document")
     if question:
-        st.session_state.messages.append({"role": "user", "content": question})
-        with st.chat_message("user"):
-            st.write(question)
-
-        with st.chat_message("assistant"):
-            with st.spinner("Thinking..."):
-                contexts = search(st.session_state.collection, question, k=10)
-                reply = answer(question, contexts)
-            st.write(reply)
-            with st.expander("Sources"):
-                for c in contexts:
-                    st.markdown(f"**Page {c['page']}**")
-                    st.write(c["text"][:300] + "...")
-        st.session_state.messages.append({"role": "assistant", "content": reply})
+            history = list(st.session_state.messages)  # नया सवाल जुड़ने से पहले की history
+            st.session_state.messages.append({"role": "user", "content": question})
+            with st.chat_message("user"):
+                st.write(question)
+    
+            with st.chat_message("assistant"):
+                with st.spinner("Thinking..."):
+                    standalone = rewrite_question(question, history)
+                    contexts = search(st.session_state.collection, standalone, k=10)
+                    reply = answer(standalone, contexts)
+                st.write(reply)
 else:
     st.info("Please upload a PDF to get started.")
+    question = st.chat_input("Ask a question about your document")
+    
